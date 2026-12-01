@@ -30,8 +30,25 @@ header('X-Content-Type-Options: nosniff');
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="assets/script-highlighting.js" defer></script>
     <script src="assets/notes.js" defer></script>
-    <script src="assets/reminders.js" defer></script>
+    <script src="assets/reminders.js?v=<?= filemtime(__DIR__ . '/assets/reminders.js') ?>" defer></script>
     <script src="assets/app.js" defer></script>
+    <style>
+        #reminder-list tr[data-today] {
+            --reminder-status-color: var(--color-warning);
+        }
+        #reminder-list tr[data-overdue] {
+            --reminder-status-color: var(--color-error);
+        }
+        #reminder-list tr:is([data-today], [data-overdue]) > td {
+            background-color: color-mix(in oklab, var(--reminder-status-color) 28%, transparent);
+        }
+        #reminder-list tr:is([data-today], [data-overdue]) > td:first-child {
+            box-shadow: inset 4px 0 var(--reminder-status-color);
+        }
+        #reminder-list tr:not([data-today]) .reminder-today-label {
+            display: none;
+        }
+    </style>
 </head>
 <body class="min-h-screen bg-base-200 text-sm text-base-content">
     <div class="min-h-screen lg:flex">
