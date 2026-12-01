@@ -5,6 +5,7 @@ if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
 header('X-Content-Type-Options: nosniff');
+$faviconVersion = substr(hash_file('sha256', __DIR__ . '/favicon.ico'), 0, 12);
 ?>
 <!doctype html>
 <html lang="es" data-theme="light">
@@ -25,6 +26,7 @@ header('X-Content-Type-Options: nosniff');
         })();
     </script>
     <title>Bitácora · Reportes semanales</title>
+    <link rel="icon" href="favicon.ico?v=<?= $faviconVersion ?>" type="image/vnd.microsoft.icon" sizes="16x16 32x32 48x48">
     <link href="https://cdn.jsdelivr.net/npm/daisyui@5/daisyui.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/daisyui@5/colors/properties.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css" rel="stylesheet">
