@@ -1,26 +1,69 @@
 'use strict';
 
-const noteState = { search: '', images: [], processing: false, version: 0, detailId: null, deleteId: null };
+const noteState = { search: '', filter: 'all', images: [], processing: false, version: 0, detailId: null };
+
+function noteDate(date) {
+    const label = formatDate(localDate(date), { day: 'numeric', month: 'short', year: 'numeric' });
+    return `<time class="whitespace-nowrap" datetime="${escapeHtml(date)}">${escapeHtml(label)}</time>`;
+}
+
+function noteMetadata(note) {
+    const tags = (note.tags || '').split(',').map(tag => tag.trim()).filter(Boolean);
+    return `<div class="flex flex-wrap items-center gap-x-2 gap-y-1 break-words text-xs text-base-content/70">
+        ${noteDate(note.date)}
+        ${note.commerce ? `<span>Comercio: ${escapeHtml(note.commerce)}</span>` : ''}
+        ${tags.length ? '<span>Etiquetas:</span>' : ''}
+        ${tags.map(tag => `<span class="badge badge-ghost badge-xs h-auto whitespace-normal break-all">${escapeHtml(tag)}</span>`).join('')}
+    </div>`;
+}
 
 function renderNotes() {
     const notes = state.data.notes || [];
-    const visible = notes.filter(note => normalize(`${note.title} ${note.details} ${note.steps} ${note.tags}`).includes(normalize(noteState.search)))
+    const documented = notes.filter(note => note.steps).length;
+    const totals = { all: notes.length, documented, undocumented: notes.length - documented };
+    const filters = $('#note-filters');
+    filters.disabled = false;
+    filters.querySelectorAll('[data-note-filter]').forEach(button => {
+        const filter = button.dataset.noteFilter;
+        const active = filter === noteState.filter;
+        button.classList.toggle('btn-primary', active);
+        button.setAttribute('aria-pressed', String(active));
+        button.querySelector('.badge').textContent = totals[filter];
+    });
+
+    const search = normalize(noteState.search);
+    const visible = notes.filter(note => {
+        const solution = note.steps ? 'documented' : 'undocumented';
+        return (noteState.filter === 'all' || noteState.filter === solution)
+            && normalize(`${note.title} ${note.details} ${note.steps} ${note.tags} ${note.commerce || ''}`).includes(search);
+    })
         .sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'es'));
-    $('#note-count').textContent = `${visible.length} de ${notes.length} notas`;
-    $('#note-list').innerHTML = visible.map(note => {
+    $('#note-count').textContent = `${visible.length} de ${notes.length} ${notes.length === 1 ? 'incidencia' : 'incidencias'}`;
+
+    const list = $('#note-list');
+    if (!visible.length) {
+        let message = 'Todavía no hay incidencias. Usa «Nueva nota» para registrar la primera.';
+        if (notes.length) message = search ? 'No hay incidencias que coincidan con esta búsqueda y este filtro.' : 'No hay incidencias en este filtro.';
+        list.innerHTML = `<tr><td class="text-center text-sm text-base-content/70" colspan="4">${message}</td></tr>`;
+        return;
+    }
+
+    list.innerHTML = visible.map(note => {
         const id = escapeHtml(note.id);
-        const image = note.images[0];
-        return `<article class="card min-w-0 overflow-hidden border border-base-300 bg-base-100">
-            ${image ? `<button class="block w-full bg-base-300" data-note-action="view" data-note-id="${id}" aria-label="Ver capturas de ${escapeHtml(note.title)}"><img class="h-28 w-full object-contain" src="${escapeHtml(image.data)}" alt="${escapeHtml(image.name)}" loading="lazy"></button>` : ''}
-            <div class="card-body gap-2 p-3">
-                <h3 class="break-words font-semibold">${escapeHtml(note.title)}</h3>
-                <p class="line-clamp-2 whitespace-pre-wrap break-words text-xs text-base-content/70">${escapeHtml(note.details)}</p>
-                ${note.steps ? '<span class="text-xs text-success">✓ Solución documentada</span>' : '<span class="text-xs text-base-content/60">Solución por documentar</span>'}
-                ${note.tags ? `<div class="flex flex-wrap gap-1">${note.tags.split(',').map(tag => tag.trim()).filter(Boolean).map(tag => `<span class="badge badge-ghost badge-xs h-auto whitespace-normal break-all">${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
-                <div class="mt-auto flex flex-wrap items-center gap-2 pt-1"><button class="btn btn-primary btn-xs" data-note-action="view" data-note-id="${id}">Ver nota</button><button class="btn btn-xs" data-note-action="edit" data-note-id="${id}">Editar</button><button class="btn btn-ghost btn-xs text-error" data-note-action="delete" data-note-id="${id}">Eliminar</button>${note.images.length ? `<span class="ml-auto text-xs text-base-content/60">${note.images.length} ${note.images.length === 1 ? 'captura' : 'capturas'}</span>` : ''}</div>
-            </div>
-        </article>`;
-    }).join('') || (notes.length ? '<p class="col-span-full py-6 text-base-content/60">No hay notas que coincidan con la búsqueda.</p>' : '');
+        const solution = note.steps
+            ? '<span class="badge badge-sm badge-soft badge-success text-base-content">Con solución</span>'
+            : '<span class="badge badge-sm badge-soft badge-warning text-base-content">Por documentar</span>';
+        const date = noteDate(note.date);
+        return `<tr class="cursor-pointer hover:bg-base-300 focus-within:bg-base-300" data-note-id="${id}">
+            <th scope="row">
+                <button class="block w-full cursor-pointer text-left font-semibold wrap-anywhere hover:underline" type="button" aria-haspopup="dialog" aria-controls="note-detail-dialog">${escapeHtml(note.title)}</button>
+                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-base-content/70 sm:hidden">${solution} ${date}</div>
+            </th>
+            <td class="hidden sm:table-cell">${solution}</td>
+            <td class="hidden text-xs text-base-content/70 sm:table-cell">${date}</td>
+            <td class="text-right text-lg leading-none text-primary"><span aria-hidden="true">›</span></td>
+        </tr>`;
+    }).join('');
 }
 
 function renderNoteImages() {
@@ -57,10 +100,19 @@ function showNoteImage(image) {
 function openNoteDetail(note) {
     noteState.detailId = note.id;
     $('#note-detail-title').textContent = note.title;
-    $('#note-detail-content').innerHTML = `<h3 class="mb-2 font-medium">Reporte / problema</h3><p class="whitespace-pre-wrap break-words text-base-content/80">${escapeHtml(note.details)}</p>
-        <h3 class="mt-6 mb-2 font-medium">Solución y pasos a seguir</h3><p class="whitespace-pre-wrap break-words ${note.steps ? '' : 'text-base-content/60'}">${escapeHtml(note.steps || 'Todavía no se han documentado los pasos de solución.')}</p>
-        ${note.images.length ? `<h3 class="mt-6 mb-3 font-medium">Fotos y capturas</h3><div class="grid gap-3 sm:grid-cols-2">${note.images.map((image, index) => `<button class="overflow-hidden rounded-box border border-base-300 bg-base-200 text-left" data-detail-note-image="${index}" aria-label="Ampliar ${escapeHtml(image.name)}"><img class="h-56 w-full object-contain" src="${escapeHtml(image.data)}" alt="${escapeHtml(image.name)}"><span class="block truncate p-2 text-xs text-base-content/60">${escapeHtml(image.name)} · Ampliar</span></button>`).join('')}</div>` : ''}
-        ${note.tags ? `<p class="mt-5 break-words text-xs text-base-content/60">Etiquetas: ${escapeHtml(note.tags)}</p>` : ''}`;
+    $('#note-detail-content').innerHTML = `${noteMetadata(note)}
+        <section class="mt-3 border-t border-base-300 pt-3">
+            <h3 class="mb-1 font-semibold">Problema</h3>
+            <p class="whitespace-pre-wrap break-words text-base-content/80">${escapeHtml(note.details)}</p>
+        </section>
+        <section class="mt-3">
+            <h3 class="mb-1 font-semibold">Solución</h3>
+            <p class="whitespace-pre-wrap break-words text-base-content/80">${escapeHtml(note.steps || 'Todavía no se han documentado los pasos de solución.')}</p>
+        </section>
+        ${note.images.length ? `<section class="mt-3">
+            <h3 class="mb-2 font-semibold">Capturas</h3>
+            <div class="grid gap-3 sm:grid-cols-2">${note.images.map((image, index) => `<button class="overflow-hidden rounded-box border border-base-300 bg-base-200 text-left" type="button" data-detail-note-image="${index}" aria-label="Ampliar ${escapeHtml(image.name)}"><img class="h-56 w-full object-contain" src="${escapeHtml(image.data)}" alt="${escapeHtml(image.name)}" loading="lazy"><span class="block truncate p-2 text-xs text-base-content/60">${escapeHtml(image.name)} · Ampliar</span></button>`).join('')}</div>
+        </section>` : ''}`;
     $('#note-detail-dialog').showModal();
 }
 
@@ -129,6 +181,12 @@ async function addNoteImages(files) {
 function initializeNotes() {
     $('#nav-notes').addEventListener('click', () => showView('notes'));
     $('#note-search').addEventListener('input', event => { noteState.search = event.target.value.trim(); renderNotes(); });
+    $('#note-filters').addEventListener('click', event => {
+        const button = event.target.closest('[data-note-filter]');
+        if (!button || button.dataset.noteFilter === noteState.filter) return;
+        noteState.filter = button.dataset.noteFilter;
+        renderNotes();
+    });
     $('#note-images').addEventListener('change', event => addNoteImages([...event.target.files]));
     $('#note-form').addEventListener('paste', event => {
         const files = [...(event.clipboardData?.files || [])];
@@ -164,18 +222,10 @@ function initializeNotes() {
     });
     $('#note-image-dialog').addEventListener('close', () => $('#note-full-image').removeAttribute('src'));
     $('#note-list').addEventListener('click', event => {
-        const button = event.target.closest('[data-note-action]');
-        if (!button || state.saving) return;
-        const note = state.data.notes.find(item => item.id === button.dataset.noteId);
-        if (!note) return;
-        if (button.dataset.noteAction === 'view') openNoteDetail(note);
-        if (button.dataset.noteAction === 'edit') openNote(note);
-        if (button.dataset.noteAction === 'delete') {
-            noteState.deleteId = note.id;
-            $('#note-delete-description').textContent = `Se eliminará «${note.title}», junto con sus capturas y solución. Esta acción no se puede deshacer.`;
-            $('#note-delete-error').textContent = '';
-            $('#note-delete-dialog').showModal();
-        }
+        const row = event.target.closest('tr[data-note-id]');
+        if (!row || state.saving) return;
+        const note = state.data.notes.find(item => item.id === row.dataset.noteId);
+        if (note) openNoteDetail(note);
     });
     $('#note-detail-edit').addEventListener('click', () => {
         if (state.saving) return;
@@ -184,15 +234,24 @@ function initializeNotes() {
         $('#note-detail-dialog').close();
         openNote(note);
     });
+    $('#note-detail-delete').addEventListener('click', () => {
+        if (state.saving) return;
+        const note = state.data.notes.find(item => item.id === noteState.detailId);
+        if (!note) return;
+        $('#note-delete-description').textContent = `Se eliminará «${note.title}», junto con sus capturas y solución. Esta acción no se puede deshacer.`;
+        $('#note-delete-error').textContent = '';
+        $('#note-delete-dialog').showModal();
+    });
     $('#note-detail-content').addEventListener('click', event => {
         const button = event.target.closest('[data-detail-note-image]');
         const note = state.data.notes.find(item => item.id === noteState.detailId);
         if (button && note) showNoteImage(note.images[Number(button.dataset.detailNoteImage)]);
     });
     $('#confirm-note-delete').addEventListener('click', async () => {
-        if (await save({ action: 'note.delete', id: noteState.deleteId, confirmed: true }, $('#note-delete-dialog'), $('#note-delete-error'))) {
+        if (await save({ action: 'note.delete', id: noteState.detailId, confirmed: true }, $('#note-delete-dialog'), $('#note-delete-error'))) {
             $('#note-delete-dialog').close();
-            noteState.deleteId = null;
+            $('#note-detail-dialog').close();
+            noteState.detailId = null;
             toast('Nota eliminada.');
         }
     });

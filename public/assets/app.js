@@ -279,13 +279,13 @@ function renderScripts() {
     $('#script-favorites').setAttribute('aria-pressed', String(scriptState.favorites));
     $('#script-list').innerHTML = visible.map(script => {
         const id = escapeHtml(script.id);
-        return `<tr>
-            <td class="w-10 align-middle"><button class="btn btn-ghost btn-square btn-xs ${script.favorite ? 'text-warning' : ''}" data-script-action="favorite" data-script-id="${id}" aria-label="${script.favorite ? 'Quitar de' : 'Añadir a'} favoritos: ${escapeHtml(script.title)}" aria-pressed="${script.favorite}">${script.favorite ? '★' : '☆'}</button></td>
+        return `<tr class="cursor-pointer hover:bg-base-300 focus-within:bg-base-300" data-script-id="${id}">
+            <td class="w-10 align-middle"><button class="btn btn-ghost btn-square btn-xs ${script.favorite ? 'text-warning' : ''}" type="button" data-script-action="favorite" aria-label="${script.favorite ? 'Quitar de' : 'Añadir a'} favoritos: ${escapeHtml(script.title)}" aria-pressed="${script.favorite}">${script.favorite ? '★' : '☆'}</button></td>
             <td class="w-1/3 min-w-64 align-middle"><div class="max-w-lg">
-                <div class="flex flex-wrap items-center gap-2"><h3 class="break-words font-semibold">${escapeHtml(script.title)}</h3><span class="badge badge-sm ${scriptLanguages[script.language].color}">${scriptLanguages[script.language].name}</span></div>
+                <div class="flex flex-wrap items-center gap-2"><button class="min-w-0 cursor-pointer break-words text-left font-semibold hover:underline" type="button" aria-haspopup="dialog" aria-controls="script-dialog">${escapeHtml(script.title)}</button><span class="badge badge-sm ${scriptLanguages[script.language].color}">${scriptLanguages[script.language].name}</span></div>
             </div></td>
             <td class="w-1/3 min-w-56 text-center align-middle"><p class="line-clamp-2 whitespace-pre-wrap break-words text-xs text-base-content/60">${escapeHtml(script.description)}</p></td>
-            <td class="align-middle"><div class="flex justify-end gap-1 whitespace-nowrap"><button class="btn btn-primary btn-xs" data-script-action="copy" data-script-id="${id}">Copiar</button><button class="btn btn-xs" data-script-action="edit" data-script-id="${id}">Ver / Editar</button><button class="btn btn-xs btn-ghost text-error" data-script-action="delete" data-script-id="${id}">Eliminar</button></div></td>
+            <td class="align-middle"><div class="flex justify-end gap-1 whitespace-nowrap"><button class="btn btn-primary btn-xs" type="button" data-script-action="copy">Copiar</button><button class="btn btn-xs btn-ghost text-error" type="button" data-script-action="delete">Eliminar</button></div></td>
         </tr>`;
     }).join('') || (scripts.length ? '<tr><td colspan="4"><div class="space-y-3 p-6 text-center"><h3 class="font-semibold">Ningún script coincide</h3><p class="text-base-content/60">Prueba otro lenguaje, etiqueta o palabra.</p><button class="btn btn-primary btn-sm" data-script-action="clear">Limpiar filtros</button></div></td></tr>' : '');
 }
@@ -459,9 +459,9 @@ $('#script-form').addEventListener('submit', async event => {
     }
 });
 $('#script-list').addEventListener('click', async event => {
+    if (state.saving) return;
     const button = event.target.closest('[data-script-action]');
-    if (!button || state.saving) return;
-    const action = button.dataset.scriptAction;
+    const action = button?.dataset.scriptAction || 'edit';
     if (action === 'new') return openScript();
     if (action === 'clear') {
         scriptState.search = '';
@@ -472,7 +472,9 @@ $('#script-list').addEventListener('click', async event => {
         renderScripts();
         return;
     }
-    const script = state.data.scripts.find(item => item.id === button.dataset.scriptId);
+    const row = event.target.closest('tr[data-script-id]');
+    if (!row) return;
+    const script = state.data.scripts.find(item => item.id === row.dataset.scriptId);
     if (!script) return;
     if (action === 'edit' || action === 'duplicate') return openScript(script, action === 'duplicate');
     if (action === 'copy') {

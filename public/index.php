@@ -27,9 +27,10 @@ header('X-Content-Type-Options: nosniff');
     <title>Bitácora · Reportes semanales</title>
     <link href="https://cdn.jsdelivr.net/npm/daisyui@5/daisyui.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/daisyui@5/colors/properties.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="assets/script-highlighting.js" defer></script>
-    <script src="assets/notes.js" defer></script>
+    <script src="assets/notes.js?v=<?= filemtime(__DIR__ . '/assets/notes.js') ?>" defer></script>
     <script src="assets/reminders.js?v=<?= filemtime(__DIR__ . '/assets/reminders.js') ?>" defer></script>
     <script src="assets/app.js" defer></script>
     <style>
@@ -56,17 +57,41 @@ header('X-Content-Type-Options: nosniff');
             <a class="btn btn-ghost justify-start text-sm" href="./" aria-label="Bitácora, inicio">Bitácora</a>
             <nav aria-label="Navegación principal">
                 <ul class="menu w-full gap-2 p-0" style="--menu-active-bg: var(--color-base-300); --menu-active-fg: var(--color-base-content)">
-                <li><button class="menu-active" id="nav-week"><span aria-hidden="true">▦</span> Mi semana</button></li>
-                <li><button id="nav-history"><span aria-hidden="true">▤</span> Historial de reportes</button></li>
-                <li><button id="nav-scripts"><span aria-hidden="true">⌘</span> Mis scripts</button></li>
-                <li><button id="nav-notes"><span aria-hidden="true">▧</span> Notas de incidencias</button></li>
-                <li><button id="nav-reminders"><span aria-hidden="true">☑</span> Recordatorios <span class="badge badge-error badge-sm" id="reminder-due-count" role="status" hidden></span></button></li>
+                <li><button class="menu-active" id="nav-week">
+                    <i class="fa-solid fa-calendar-week fa-fw shrink-0" aria-hidden="true"></i>
+                    Mi semana
+                </button></li>
+                <li><button id="nav-history">
+                    <i class="fa-solid fa-clock-rotate-left fa-fw shrink-0" aria-hidden="true"></i>
+                    Historial de reportes
+                </button></li>
+                <li><button id="nav-scripts">
+                    <i class="fa-solid fa-code fa-fw shrink-0" aria-hidden="true"></i>
+                    Mis scripts
+                </button></li>
+                <li><button id="nav-notes">
+                    <i class="fa-solid fa-clipboard-list fa-fw shrink-0" aria-hidden="true"></i>
+                    Notas de incidencias
+                </button></li>
+                <li><button id="nav-reminders">
+                    <i class="fa-solid fa-bell fa-fw shrink-0" aria-hidden="true"></i>
+                    Recordatorios <span class="badge badge-error badge-sm" id="reminder-due-count" role="status" hidden></span>
+                </button></li>
                 </ul>
             </nav>
             <div class="mt-auto flex flex-col gap-2">
-                <button class="btn btn-ghost btn-sm justify-start gap-3" id="nav-import"><svg class="size-4 shrink-0 text-info" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Importar respaldo</button>
-                <button id="backup-button" class="btn btn-ghost btn-sm justify-start gap-3"><svg class="size-4 shrink-0 text-success" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Respaldar</button>
-                <button class="btn btn-ghost btn-sm justify-start gap-3" id="profile-shortcut"><svg class="size-4 shrink-0 text-secondary" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Perfil</button>
+                <button class="btn btn-ghost btn-sm justify-start gap-3" id="nav-import">
+                    <i class="fa-solid fa-upload fa-fw shrink-0 text-info" aria-hidden="true"></i>
+                    Importar respaldo
+                </button>
+                <button id="backup-button" class="btn btn-ghost btn-sm justify-start gap-3">
+                    <i class="fa-solid fa-download fa-fw shrink-0 text-success" aria-hidden="true"></i>
+                    Respaldar
+                </button>
+                <button class="btn btn-ghost btn-sm justify-start gap-3" id="profile-shortcut">
+                    <i class="fa-solid fa-user fa-fw shrink-0 text-secondary" aria-hidden="true"></i>
+                    Perfil
+                </button>
             </div>
         </aside>
 
@@ -103,11 +128,28 @@ header('X-Content-Type-Options: nosniff');
                 <p class="mt-5 text-xs text-base-content/60">Solo almacenamiento: aquí no se ejecuta código. Evita guardar contraseñas, tokens o claves privadas.</p>
             </section>
             <section id="notes-view" hidden>
-                <div class="mb-5 flex flex-wrap items-center gap-3">
-                    <label class="input input-sm w-full sm:max-w-sm"><span aria-hidden="true">⌕</span><input id="note-search" type="search" placeholder="Buscar incidencia o solución…" aria-label="Buscar notas"></label>
-                    <span class="text-xs text-base-content/60" id="note-count" role="status"></span>
+                <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <label class="input input-sm w-full sm:max-w-64"><span aria-hidden="true">⌕</span><input id="note-search" type="search" placeholder="Buscar incidencias…" aria-label="Buscar incidencias"></label>
+                    <fieldset class="flex min-w-0 flex-wrap gap-1" id="note-filters" disabled>
+                        <legend class="sr-only">Filtrar incidencias por solución documentada</legend>
+                        <button class="btn btn-xs btn-primary" type="button" data-note-filter="all" aria-pressed="true">Todas <span class="badge badge-xs badge-ghost tabular-nums"></span></button>
+                        <button class="btn btn-xs" type="button" data-note-filter="documented" aria-pressed="false">Con solución <span class="badge badge-xs badge-ghost tabular-nums"></span></button>
+                        <button class="btn btn-xs" type="button" data-note-filter="undocumented" aria-pressed="false">Por documentar <span class="badge badge-xs badge-ghost tabular-nums"></span></button>
+                    </fieldset>
+                    <span class="ml-auto text-xs text-base-content/60" id="note-count" role="status"></span>
                 </div>
-                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3" id="note-list" aria-live="polite"></div>
+                <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+                    <table class="table table-zebra table-sm">
+                        <caption class="sr-only">Incidencias registradas</caption>
+                        <thead><tr>
+                            <th scope="col">Incidencia</th>
+                            <th class="hidden w-36 sm:table-cell" scope="col">Solución</th>
+                            <th class="hidden w-28 sm:table-cell" scope="col">Fecha</th>
+                            <th class="w-1" scope="col"><span class="sr-only">Detalle</span></th>
+                        </tr></thead>
+                        <tbody id="note-list"></tbody>
+                    </table>
+                </div>
             </section>
             <section id="reminders-view" hidden>
                 <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -235,11 +277,11 @@ header('X-Content-Type-Options: nosniff');
         </div>
         <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
     </dialog>
-    <dialog id="note-detail-dialog" class="modal">
+    <dialog id="note-detail-dialog" class="modal" aria-labelledby="note-detail-title">
         <div class="modal-box max-w-4xl text-sm">
-            <div class="mb-4 flex items-start justify-between gap-4"><h2 class="break-words font-semibold" id="note-detail-title"></h2><button type="button" class="btn btn-ghost btn-circle btn-sm shrink-0" data-close-dialog aria-label="Cerrar">✕</button></div>
+            <div class="mb-3 flex items-start justify-between gap-4"><h2 class="min-w-0 break-words text-lg font-semibold" id="note-detail-title"></h2><button type="button" class="btn btn-ghost btn-circle btn-sm shrink-0" data-close-dialog aria-label="Cerrar">✕</button></div>
             <div id="note-detail-content"></div>
-            <div class="modal-action"><button class="btn btn-ghost btn-sm" data-close-dialog>Cerrar</button><button class="btn btn-primary btn-sm" id="note-detail-edit">Editar nota</button></div>
+            <div class="modal-action mt-4"><button class="btn btn-ghost btn-sm mr-auto text-error" type="button" id="note-detail-delete">Eliminar</button><button class="btn btn-primary btn-sm" type="button" id="note-detail-edit">Editar</button></div>
         </div>
         <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
     </dialog>
