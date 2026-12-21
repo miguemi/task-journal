@@ -819,6 +819,15 @@ function reportHeader(profile) {
     return `<header class="${reportClasses.header}"><div class="${reportClasses.headerIntro}"><img class="${reportClasses.logo}" src="${escapeHtml(logo)}" alt="Corpo Sistemas" width="128" height="80"><div><h1 class="${reportClasses.title}">Reporte semanal</h1><p class="${reportClasses.muted}">${escapeHtml(weekRange(state.week))}</p></div></div><div class="${reportClasses.author}"><strong class="${reportClasses.authorName}">${escapeHtml(profile.name)}</strong><span class="${reportClasses.authorDetail}">${escapeHtml(profile.role)}</span><span class="${reportClasses.authorDetail}">${escapeHtml(profile.area)}</span></div></header>`;
 }
 
+function reportFileTitle(start) {
+    const end = addDays(start, 4);
+    const startDay = String(start.getDate()).padStart(2, '0');
+    const endDay = String(end.getDate()).padStart(2, '0');
+    const startMonth = formatDate(start, { month: 'long' }).slice(0, 3);
+    const endMonth = formatDate(end, { month: 'long' });
+    return `Miguel_${startDay}-${startMonth}-${endDay}-${endMonth}`;
+}
+
 async function buildReport() {
     const generation = ++reportGeneration;
     const tasks = tasksOfWeek();
@@ -830,7 +839,7 @@ async function buildReport() {
     if (generation !== reportGeneration) return;
     const doc = frame.contentDocument;
     doc.open();
-    doc.write(`<!doctype html><html lang="es" data-theme="light"><head><meta charset="utf-8"><title>${escapeHtml(`Reporte semanal - ${state.data.profile.name} - ${dateKey(state.week)}`)}</title></head><body class="${reportClasses.document}"><main class="${reportClasses.pages}" id="report-pages"></main></body></html>`);
+    doc.write(`<!doctype html><html lang="es" data-theme="light"><head><meta charset="utf-8"><title>${escapeHtml(reportFileTitle(state.week))}</title></head><body class="${reportClasses.document}"><main class="${reportClasses.pages}" id="report-pages"></main></body></html>`);
     doc.close();
     const stylesLoaded = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => new Promise((resolve, reject) => {
         const copy = link.cloneNode();
@@ -1023,7 +1032,14 @@ $('#print-report').addEventListener('click', () => {
     if (!state.reportReady) return;
     const frame = $('#report-frame');
     frame.contentWindow.focus();
-    frame.contentWindow.print();
+    // Chromium uses the enclosing tab's title for the PDF filename.
+    const originalTitle = document.title;
+    document.title = frame.contentDocument.title;
+    try {
+        frame.contentWindow.print();
+    } finally {
+        document.title = originalTitle;
+    }
 });
 window.addEventListener('resize', fitPreview);
 
