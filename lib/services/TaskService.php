@@ -1,25 +1,36 @@
 <?php
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/categories.php';
 require_once dirname(__DIR__) . '/input.php';
+require_once __DIR__ . '/CategoryService.php';
 
 final class TaskService
 {
-    public function create(array $tasks, array $categories, array $input): array
+    public function handle(string $operation, array $input, array $data): array
+    {
+        $data['tasks'] = match ($operation) {
+            'create' => $this->create($data['tasks'], $data['categories'], $input),
+            'update' => $this->update($data['tasks'], $data['categories'], $input),
+            'delete' => $this->delete($data['tasks'], $input),
+            default => throw new InvalidArgumentException('Acción no válida.'),
+        };
+        return $data;
+    }
+
+    private function create(array $tasks, array $categories, array $input): array
     {
         $tasks[] = $this->task($input, $categories, bin2hex(random_bytes(12)));
         return $tasks;
     }
 
-    public function update(array $tasks, array $categories, array $input): array
+    private function update(array $tasks, array $categories, array $input): array
     {
         $index = $this->find($tasks, $input);
         $tasks[$index] = $this->task($input, $categories, $tasks[$index]['id']);
         return $tasks;
     }
 
-    public function delete(array $tasks, array $input): array
+    private function delete(array $tasks, array $input): array
     {
         $index = $this->find($tasks, $input);
         array_splice($tasks, $index, 1);
@@ -42,7 +53,7 @@ final class TaskService
             throw new InvalidArgumentException('Selecciona un día hábil, de lunes a viernes.');
         }
         $category = field($input, 'category', 30);
-        if (categoryIndex($categories, $category) === null) {
+        if (CategoryService::index($categories, $category) === null) {
             throw new InvalidArgumentException('Selecciona una categoría válida.');
         }
         return [

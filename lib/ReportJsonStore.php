@@ -1,11 +1,6 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/categories.php';
-require_once __DIR__ . '/scripts.php';
-require_once __DIR__ . '/notes.php';
-require_once __DIR__ . '/reminders.php';
-
 final class ReportJsonStore
 {
     public const MAX_BYTES = 20 * 1024 * 1024;
@@ -14,36 +9,27 @@ final class ReportJsonStore
     {
     }
 
-    public function read(): array
+    public function read(): mixed
     {
-        return $this->withLock(LOCK_SH, fn (): array => $this->load());
+        return $this->withLock(LOCK_SH, fn (): mixed => $this->load());
     }
 
     public function update(callable $change, bool $checkSize): array
     {
         return $this->withLock(LOCK_EX, function () use ($change, $checkSize): array {
             $data = $change($this->load());
-            $data['updatedAt'] = gmdate('c');
             $this->save($data, $checkSize);
             return $data;
         });
     }
 
-    private function load(): array
+    private function load(): mixed
     {
         $json = @file_get_contents($this->directory . '/reportes.json');
         if ($json === false) {
             throw new RuntimeException('No se pudo leer el archivo de datos.');
         }
-        $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($data) || !isset($data['profile'], $data['tasks'])) {
-            throw new RuntimeException('El archivo de datos no tiene el formato esperado.');
-        }
-        $data['categories'] = validatedCategories($data['categories'] ?? defaultCategories());
-        $data['scripts'] = validatedScripts($data['scripts'] ?? []);
-        $data['notes'] = validatedNotes($data['notes'] ?? []);
-        $data['reminders'] = validatedReminders($data['reminders'] ?? []);
-        return $data;
+        return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     }
 
     private function save(array $data, bool $checkSize): void
@@ -68,7 +54,7 @@ final class ReportJsonStore
         }
     }
 
-    private function withLock(int $mode, callable $operation): array
+    private function withLock(int $mode, callable $operation): mixed
     {
         if (!is_dir($this->directory) && !@mkdir($this->directory, 0700, true) && !is_dir($this->directory)) {
             throw new RuntimeException('No se pudo crear la carpeta de datos.');

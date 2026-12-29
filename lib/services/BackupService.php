@@ -2,16 +2,19 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/ProfileService.php';
-require_once dirname(__DIR__) . '/categories.php';
-require_once dirname(__DIR__) . '/scripts.php';
-require_once dirname(__DIR__) . '/notes.php';
-require_once dirname(__DIR__) . '/reminders.php';
+require_once __DIR__ . '/CategoryService.php';
+require_once __DIR__ . '/ScriptService.php';
+require_once __DIR__ . '/NoteService.php';
+require_once __DIR__ . '/ReminderService.php';
 require_once dirname(__DIR__) . '/input.php';
 
 final class BackupService
 {
-    public function import(array $data, array $input): array
+    public function handle(string $operation, array $input, array $data): array
     {
+        if ($operation !== 'import') {
+            throw new InvalidArgumentException('Acción no válida.');
+        }
         $backup = $input['backup'] ?? null;
         if (($input['confirmed'] ?? false) !== true) {
             throw new InvalidArgumentException('Confirma el reemplazo de tus datos.');
@@ -24,10 +27,10 @@ final class BackupService
         $imported = [
             'profile' => (new ProfileService())->validate($backup['profile']),
             'tasks' => [],
-            'categories' => validatedCategories($backup['categories'] ?? defaultCategories()),
-            'scripts' => validatedScripts(array_key_exists('scripts', $backup) ? $backup['scripts'] : $data['scripts']),
-            'notes' => validatedNotes(array_key_exists('notes', $backup) ? $backup['notes'] : $data['notes']),
-            'reminders' => validatedReminders(array_key_exists('reminders', $backup) ? $backup['reminders'] : $data['reminders']),
+            'categories' => CategoryService::validateList($backup['categories'] ?? CategoryService::defaults()),
+            'scripts' => ScriptService::validateList(array_key_exists('scripts', $backup) ? $backup['scripts'] : $data['scripts']),
+            'notes' => NoteService::validateList(array_key_exists('notes', $backup) ? $backup['notes'] : $data['notes']),
+            'reminders' => ReminderService::validateList(array_key_exists('reminders', $backup) ? $backup['reminders'] : $data['reminders']),
         ];
         $ids = [];
         foreach ($backup['tasks'] as $number => $item) {
@@ -46,7 +49,7 @@ final class BackupService
                 throw new InvalidArgumentException('La tarea ' . ($number + 1) . ' debe tener una fecha válida de lunes a viernes entre 2000 y 2100.');
             }
             $category = field($item, 'category', 30);
-            if (categoryIndex($imported['categories'], $category) === null) {
+            if (CategoryService::index($imported['categories'], $category) === null) {
                 throw new InvalidArgumentException('La tarea ' . ($number + 1) . ' tiene una categoría no válida.');
             }
             $imported['tasks'][] = [

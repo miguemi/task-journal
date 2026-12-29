@@ -7,9 +7,6 @@ final class BackupController
 {
     public function handle(string $operation, array $input, array $data): array
     {
-        if ($operation !== 'import') {
-            throw new InvalidArgumentException('Acción no válida.');
-        }
-        return (new BackupService())->import($data, $input);
+        return (new BackupService())->handle($operation, $input, $data);
     }
 }

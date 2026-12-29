@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/ApiException.php';
+require_once dirname(__DIR__) . '/JsonResponse.php';
 require_once dirname(__DIR__) . '/input.php';
 
 final class ImproveService
@@ -10,7 +11,58 @@ final class ImproveService
     {
     }
 
-    public function source(array $input): array
+    public function handle(): JsonResponse
+    {
+        session_start();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            return new JsonResponse(['error' => 'Método no permitido.'], 405, ['Allow: POST']);
+        }
+        if (!isset($_SESSION['csrf']) || !hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
+            return new JsonResponse(['error' => 'La sesión expiró. Recarga la página antes de continuar.'], 403);
+        }
+
+        try {
+            $source = $this->source($this->readInput());
+            $config = $this->configuration();
+            if (time() - ($_SESSION['aiLastRequest'] ?? 0) < 5) {
+                return new JsonResponse(['error' => 'Espera unos segundos antes de generar otra propuesta.'], 429, ['Retry-After: 5']);
+            }
+            $_SESSION['aiLastRequest'] = time();
+            session_write_close();
+
+            $suggestion = $this->suggest($source, $config['key'], $config['model']);
+            return new JsonResponse(['suggestion' => $suggestion]);
+        } catch (ApiException $exception) {
+            return new JsonResponse(['error' => $exception->getMessage()], $exception->getCode());
+        } catch (InvalidArgumentException $exception) {
+            return new JsonResponse(['error' => $exception->getMessage()], 422);
+        } catch (Throwable) {
+            return new JsonResponse(['error' => 'No se pudo preparar la propuesta. Revisa la configuración de DeepSeek e intenta nuevamente.'], 502);
+        }
+    }
+
+    private function readInput(): array
+    {
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 32768) {
+            throw new ApiException('El texto es demasiado grande.', 413);
+        }
+        $raw = file_get_contents('php://input', false, null, 0, 32769);
+        if ($raw === false || strlen($raw) > 32768) {
+            throw new ApiException('El texto es demasiado grande.', 413);
+        }
+        try {
+            $input = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new ApiException('La solicitud no contiene un JSON válido.', 422);
+        }
+        if (!is_array($input)) {
+            throw new InvalidArgumentException('La solicitud no es válida.');
+        }
+        return $input;
+    }
+
+    private function source(array $input): array
     {
         return [
             'title' => field($input, 'title', 600),
@@ -19,7 +71,7 @@ final class ImproveService
         ];
     }
 
-    public function configuration(): array
+    private function configuration(): array
     {
         $config = is_file($this->configFile) ? require $this->configFile : [];
         if (!is_array($config)) {
@@ -36,7 +88,7 @@ final class ImproveService
         return ['key' => $key, 'model' => $model];
     }
 
-    public function suggest(array $source, string $key, string $model): array
+    private function suggest(array $source, string $key, string $model): array
     {
         $instructions = 'Actúa como editor técnico de informes de ingeniería de software y soporte de sistemas. '
             . 'Transforma el registro informal en una entrada profesional de un reporte de actividades. '

@@ -7,12 +7,6 @@ final class CategoryController
 {
     public function handle(string $operation, array $input, array $data): array
     {
-        $service = new CategoryService();
-        return match ($operation) {
-            'create' => $service->create($data, $input),
-            'update' => $service->update($data, $input),
-            'delete' => $service->delete($data, $input),
-            default => throw new InvalidArgumentException('Acción no válida.'),
-        };
+        return (new CategoryService())->handle($operation, $input, $data);
     }
 }
